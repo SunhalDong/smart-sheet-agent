@@ -1,0 +1,1171 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SmartSheet Agent — 面向多源数据的电子表格智能生成系统（交互原型）</title>
+  <style>
+    :root {
+      --bg: #f4f6fa;
+      --surface: #ffffff;
+      --surface-soft: #f8fafc;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --primary: #2563eb;
+      --primary-soft: #eff6ff;
+      --success: #16a34a;
+      --success-soft: #f0fdf4;
+      --warn: #d97706;
+      --warn-soft: #fffbeb;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --radius: 10px;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    /* Topbar */
+    .topbar {
+      height: 56px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 16px;
+    }
+    .brand-badge {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #2563eb, #0ea5e9);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 14px;
+    }
+    .topbar-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+    .pill.primary { background: var(--primary-soft); border-color: #bfdbfe; color: var(--primary); }
+    .pill.success { background: var(--success-soft); border-color: #bbf7d0; color: var(--success); }
+    .pill.warn { background: var(--warn-soft); border-color: #fde68a; color: var(--warn); }
+    .pill.danger { background: var(--danger-soft); border-color: #fecaca; color: var(--danger); }
+
+    /* Stepper */
+    .stepper-wrap {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 20px;
+      overflow-x: auto;
+    }
+    .stepper {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 980px;
+    }
+    .step-btn {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      cursor: pointer;
+      color: var(--text-muted);
+      font-size: 12.5px;
+      transition: all 0.15s;
+      text-align: left;
+    }
+    .step-btn:hover { background: var(--surface-soft); color: var(--text); }
+    .step-btn.active {
+      background: var(--primary-soft);
+      border-color: #bfdbfe;
+      color: var(--primary);
+      font-weight: 600;
+    }
+    .step-btn.done { color: var(--success); }
+    .step-num {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      background: #e2e8f0;
+      color: #475569;
+      flex-shrink: 0;
+    }
+    .step-btn.active .step-num { background: var(--primary); color: #fff; }
+    .step-btn.done .step-num { background: var(--success); color: #fff; }
+
+    /* Main layout */
+    .workspace {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 16px;
+      padding: 16px 20px 28px;
+      max-width: 1520px;
+      margin: 0 auto;
+      min-height: calc(100vh - 118px);
+    }
+
+    /* Left Agent Panel */
+    .agent-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      max-height: calc(100vh - 140px);
+      position: sticky;
+      top: 126px;
+    }
+    .panel-header {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 600;
+    }
+    .loop-bar {
+      display: flex;
+      gap: 4px;
+      padding: 8px 12px;
+      background: var(--surface-soft);
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
+    }
+    .loop-node {
+      flex: 1;
+      text-align: center;
+      padding: 3px 4px;
+      border-radius: 6px;
+      background: #fff;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+    .loop-node.lit {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+      font-weight: 600;
+    }
+    .chat-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .msg {
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      border: 1px solid var(--border);
+    }
+    .msg.agent { background: var(--surface-soft); }
+    .msg.user { background: var(--primary-soft); border-color: #bfdbfe; align-self: flex-end; max-width: 92%; }
+    .msg.tool {
+      background: #f8fafc;
+      border-left: 3px solid #0ea5e9;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11.5px;
+      color: #334155;
+    }
+    .msg-role {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+    .token-bar {
+      padding: 8px 12px;
+      border-top: 1px solid var(--border);
+      background: #f0fdf4;
+      color: #166534;
+      font-size: 11.5px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .chat-input-wrap {
+      padding: 10px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 6px;
+    }
+    .chat-input-wrap input {
+      flex: 1;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 13px;
+      outline: none;
+    }
+    .chat-input-wrap input:focus { border-color: var(--primary); }
+
+    /* Right Main Panel */
+    .main-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 18px 20px;
+    }
+    .card-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin: 0 0 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .card-desc {
+      color: var(--text-muted);
+      font-size: 13px;
+      margin: 0 0 16px;
+    }
+
+    /* Buttons & inputs */
+    .btn {
+      padding: 7px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn:hover { background: var(--surface-soft); }
+    .btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .btn.primary:hover { background: #1d4ed8; }
+    .btn.success { background: var(--success); border-color: var(--success); color: #fff; }
+    .btn.sm { padding: 4px 9px; font-size: 12px; }
+    .btn.danger-outline { color: var(--danger); border-color: #fecaca; background: #fff; }
+    .btn.danger-outline:hover { background: var(--danger-soft); }
+
+    select, input[type="text"], input[type="number"], textarea {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 9px;
+      font-size: 13px;
+      font-family: inherit;
+      color: var(--text);
+      background: #fff;
+    }
+    select:focus, input:focus, textarea:focus { outline: none; border-color: var(--primary); }
+
+    /* Grids & Tables */
+    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+
+    .kpi-box {
+      padding: 12px 14px;
+      border-radius: 8px;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+    }
+    .kpi-label { font-size: 12px; color: var(--text-muted); }
+    .kpi-val { font-size: 20px; font-weight: 700; margin-top: 2px; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: middle;
+    }
+    th {
+      background: var(--surface-soft);
+      color: #334155;
+      font-weight: 600;
+      font-size: 12.5px;
+    }
+    .code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      background: #f1f5f9;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 12px;
+      color: #0f172a;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 6px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 14px;
+      padding-bottom: 8px;
+    }
+    .tab-btn {
+      padding: 6px 12px;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      background: transparent;
+      cursor: pointer;
+      font-size: 13px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+    .tab-btn.active {
+      background: var(--primary-soft);
+      border-color: #bfdbfe;
+      color: var(--primary);
+      font-weight: 600;
+    }
+
+    /* Template cards */
+    .tpl-card {
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      cursor: pointer;
+      transition: all 0.15s;
+      background: #fff;
+    }
+    .tpl-card:hover { border-color: #93c5fd; }
+    .tpl-card.selected {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+    .tpl-name { font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+    .tpl-sub { font-size: 12px; color: var(--text-muted); }
+
+    /* Progress bar */
+    .progress-track {
+      height: 10px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #2563eb, #0ea5e9);
+      transition: width 0.3s ease;
+    }
+
+    /* Alert boxes */
+    .alert {
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      border: 1px solid;
+      margin-bottom: 12px;
+    }
+    .alert.warn { background: var(--warn-soft); border-color: #fde68a; color: #92400e; }
+    .alert.success { background: var(--success-soft); border-color: #bbf7d0; color: #166534; }
+    .alert.info { background: var(--primary-soft); border-color: #bfdbfe; color: #1e40af; }
+
+    /* Theme preview tables */
+    .sheet-preview { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+    .theme-blue th { background: #1e3a8a; color: #fff; }
+    .theme-gray th { background: #334155; color: #fff; }
+    .theme-green th { background: #166534; color: #fff; }
+
+    /* Footer nav */
+    .step-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 8px;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.18);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+      z-index: 50;
+    }
+    .toast.show { opacity: 1; }
+
+    .form-row { display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px; }
+    .form-row label { font-size: 12.5px; font-weight: 600; color: #334155; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">SS</div>
+      <span>SmartSheet Agent</span>
+      <span class="pill primary">Vue3 + Spring Boot + Python 原型</span>
+    </div>
+    <div class="topbar-meta">
+      <span class="pill">模型：Qwen2.5-72B / 本地可切换</span>
+      <span class="pill success" id="presetBadge">已保存方案：2 个</span>
+      <button class="btn sm" onclick="resetPrototype()">重置演示</button>
+    </div>
+  </header>
+
+  <nav class="stepper-wrap">
+    <div class="stepper" id="stepper"></div>
+  </nav>
+
+  <main class="workspace">
+    <!-- Left Agent Panel -->
+    <aside class="agent-panel">
+      <div class="panel-header">
+        <span>智能体调度与对话工作台</span>
+        <span class="pill primary" id="agentStatePill">待命</span>
+      </div>
+      <div class="loop-bar">
+        <div class="loop-node" id="loop-0">感知</div>
+        <div class="loop-node" id="loop-1">决策</div>
+        <div class="loop-node" id="loop-2">执行</div>
+        <div class="loop-node" id="loop-3">校验</div>
+        <div class="loop-node" id="loop-4">反馈</div>
+      </div>
+      <div class="chat-list" id="chatList"></div>
+      <div class="token-bar">
+        <span>上下文卸载：仅传摘要（50,000行未入Prompt）</span>
+        <strong>省 98.6% Token</strong>
+      </div>
+      <div class="chat-input-wrap">
+        <input id="chatInput" type="text" placeholder="输入补充需求，如：增加毛利率公式..." onkeydown="if(event.key==='Enter')sendChat()" />
+        <button class="btn primary sm" onclick="sendChat()">发送</button>
+      </div>
+    </aside>
+
+    <!-- Right Dynamic Stage -->
+    <section class="main-panel">
+      <div id="stageContainer"></div>
+      <div class="step-footer">
+        <button class="btn" id="prevBtn" onclick="goStep(state.step - 1)">← 上一步</button>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <span class="pill" id="stepHint"></span>
+          <button class="btn primary" id="nextBtn" onclick="goStep(state.step + 1)">下一步 →</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STEPS = [
+      { id: 1, title: "需求澄清" },
+      { id: 2, title: "数据源接入" },
+      { id: 3, title: "结构探测" },
+      { id: 4, title: "字段确认" },
+      { id: 5, title: "模板选择" },
+      { id: 6, title: "数据装载" },
+      { id: 7, title: "公式与视图" },
+      { id: 8, title: "沙箱校验" },
+      { id: 9, title: "导出与刷新" }
+    ];
+
+    const TEMPLATES = [
+      { id: "ledger", name: "台账", desc: "明细资产/订单管理，含数据验证、条件格式与汇总行", metric: "明细笔数、状态分布、底部 SUM 汇总" },
+      { id: "report", name: "统计报表", desc: "周期性业务汇总，支持跨表 SUMIFS/COUNTIFS 与同环比", metric: "按大区/品类分组汇总、占比、环比增长率" },
+      { id: "dashboard", name: "看板", desc: "KPI 汇总区 + 动态图表 + 数据透视表 + 异常高亮", metric: "核心 KPI 卡、趋势折线与Top5柱状图" },
+      { id: "reconcile", name: "对账单", desc: "双边流水核对，自动计算差异公式并标红异常单据", metric: "应收/实收差额、未达账项标记、平账校验" },
+      { id: "directory", name: "目录清单", desc: "本地目录扫描建表，自定义文件属性并按类型统计", metric: "文件总数、按扩展名体积占比、超链接" }
+    ];
+
+    let state = createInitialState();
+
+    function createInitialState() {
+      return {
+        step: 1,
+        intentText: "接入销售订单 MySQL 只读库，生成 2026 年 Q1 销售明细台账与按大区汇总的统计报表，包含真实可复算跨表公式、图表与异常告警，并支持月底一键增量刷新。",
+        dsTab: "db",
+        dsConnected: false,
+        profileColumns: [
+          { name: "order_no", type: "STRING", nullRate: 0.0, range: "50,000 唯一值", sample: "00202601001", relation: "PK / 主键", warning: "含前导零，建议锁定文本格式 @" },
+          { name: "order_date", type: "DATE", nullRate: 0.2, range: "2026-01-01 ~ 2026-03-31", sample: "2026/1/5, 2026-01-06", relation: "-", warning: "检测到 2 种混合日期格式" },
+          { name: "region", type: "STRING", nullRate: 0.0, range: "华东/华北/华南/西南", sample: "华东", relation: "dim_region.name", warning: "" },
+          { name: "customer_id", type: "STRING", nullRate: 0.5, range: "3,420 个客户", sample: "C00819", relation: "customers.id (潜在外键)", warning: "" },
+          { name: "amount", type: "CURRENCY", nullRate: 0.0, range: "¥120.00 ~ ¥98,500.00", sample: "12800.50", relation: "-", warning: "" },
+          { name: "cost", type: "CURRENCY", nullRate: 1.4, range: "¥0.00 ~ ¥71,200.00", sample: "8400.00", relation: "-", warning: "存在 0 值，除法公式需防 #DIV/0!" }
+        ],
+        fields: [
+          { key: "order_no", label: "订单编号", type: "STRING", format: "@ (防前导零)", rule: "非空 + 唯一" },
+          { key: "order_date", label: "下单日期", type: "DATE", format: "yyyy-mm-dd", rule: "非空 + 合法日期" },
+          { key: "region", label: "销售大区", type: "STRING", format: "常规", rule: "枚举下拉(华东/华北/华南/西南)" },
+          { key: "amount", label: "成交金额", type: "CURRENCY", format: "¥#,##0.00", rule: "非空 + >= 0" },
+          { key: "cost", label: "核算成本", type: "CURRENCY", format: "¥#,##0.00", rule: ">= 0" },
+          { key: "profit_rate", label: "毛利率(公式列)", type: "PERCENT", format: "0.0%", rule: "由公式自动计算" }
+        ],
+        savedPresets: 2,
+        selectedTemplate: "report",
+        simulateSchemaDiff: false,
+        loadProgress: 0,
+        loadDone: false,
+        styleTheme: "blue",
+        freezePane: true,
+        sandboxFixed: false,
+        refreshCount: 0,
+        totalRows: 50000,
+        chats: [
+          { role: "agent", text: "你好！我是 SmartSheet Agent。请描述你的表格目标，我将引导你完成「数据源接入 → 结构探测 → 字段确认 → 模板与公式生成 → 沙箱校验 → 原生 XLSX 导出」全链路。" },
+          { role: "tool", text: "[规约层] 只读安全模式已启用 | 默认工具侧分批大小：5,000 行/批" }
+        ]
+      };
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    function pulseLoop(idx, statusText) {
+      for (let i = 0; i < 5; i++) {
+        document.getElementById("loop-" + i).classList.toggle("lit", i === idx);
+      }
+      document.getElementById("agentStatePill").textContent = statusText;
+    }
+
+    function addChat(role, text) {
+      state.chats.push({ role, text });
+      renderChat();
+    }
+
+    function renderChat() {
+      const list = document.getElementById("chatList");
+      list.innerHTML = state.chats.map(m => `
+        <div class="msg ${m.role}">
+          <div class="msg-role">${m.role === "user" ? "用户" : m.role === "tool" ? "工具侧轨迹" : "SmartSheet Agent"}</div>
+          <div>${m.text}</div>
+        </div>
+      `).join("");
+      list.scrollTop = list.scrollHeight;
+    }
+
+    function sendChat() {
+      const input = document.getElementById("chatInput");
+      const val = input.value.trim();
+      if (!val) return;
+      addChat("user", val);
+      input.value = "";
+      pulseLoop(1, "决策中");
+      setTimeout(() => {
+        addChat("agent", `已收到补充要求「${val}」，已同步更新当前步骤的口径约束，并将在公式与校验阶段自动落实。`);
+        pulseLoop(4, "已同步");
+      }, 300);
+    }
+
+    function renderStepper() {
+      const wrap = document.getElementById("stepper");
+      wrap.innerHTML = STEPS.map(s => {
+        const cls = s.id === state.step ? "active" : s.id < state.step ? "done" : "";
+        return `
+          <button class="step-btn ${cls}" onclick="goStep(${s.id})">
+            <span class="step-num">${s.id < state.step ? "✓" : s.id}</span>
+            <span>${s.title}</span>
+          </button>
+        `;
+      }).join("");
+      document.getElementById("prevBtn").disabled = state.step === 1;
+      const nextBtn = document.getElementById("nextBtn");
+      nextBtn.style.display = state.step === 9 ? "none" : "inline-flex";
+      document.getElementById("stepHint").textContent = `当前阶段：${state.step} / 9 · ${STEPS[state.step - 1].title}`;
+      document.getElementById("presetBadge").textContent = `已保存方案：${state.savedPresets} 个`;
+    }
+
+    function goStep(n) {
+      if (n < 1 || n > 9) return;
+      state.step = n;
+      const loopMap = [0, 0, 2, 1, 1, 2, 2, 3, 4];
+      pulseLoop(loopMap[n - 1], STEPS[n - 1].title);
+      renderStepper();
+      renderStage();
+    }
+
+    function renderStage() {
+      const container = document.getElementById("stageContainer");
+      const renderers = {
+        1: renderStep1,
+        2: renderStep2,
+        3: renderStep3,
+        4: renderStep4,
+        5: renderStep5,
+        6: renderStep6,
+        7: renderStep7,
+        8: renderStep8,
+        9: renderStep9
+      };
+      container.innerHTML = renderers[state.step]();
+    }
+
+    /* Step 1 */
+    function renderStep1() {
+      return `
+        <div class="card">
+          <div class="card-title">① 需求澄清与场景初始化 <span class="pill primary">意图拆解</span></div>
+          <p class="card-desc">选择典型业务场景或直接描述目标，Agent 将拆解统计口径、推荐模板并生成可执行流程计划。</p>
+          <div class="grid-3" style="margin-bottom:14px;">
+            <div class="tpl-card" onclick="pickScenario('接入销售订单 MySQL 只读库，生成 2026 年 Q1 销售明细台账与按大区汇总的统计报表，包含真实可复算跨表公式、图表与异常告警，并支持月底一键增量刷新。')">
+              <div class="tpl-name">📊 销售台账 + 统计报表</div>
+              <div class="tpl-sub">MySQL 只读库 · 跨表 SUMIFS · 增量刷新</div>
+            </div>
+            <div class="tpl-card" onclick="pickScenario('对接财务 ERP 远程 REST 接口与本地银行流水 CSV，生成双边财务对账单，自动计算差额公式并标红未达账项。')">
+              <div class="tpl-name">🧾 双边财务对账单</div>
+              <div class="tpl-sub">REST 接口 + CSV · 差异公式 · 异常标红</div>
+            </div>
+            <div class="tpl-card" onclick="pickScenario('扫描本地 D:/docs/project_assets 目录，提取文件名、相对路径、扩展名、大小与最后修改时间，生成带按扩展名汇总统计的目录清单表。')">
+              <div class="tpl-name">📁 本地目录扫描清单</div>
+              <div class="tpl-sub">目录特征提取 · 自定义字段 · 体积分布</div>
+            </div>
+          </div>
+          <div class="form-row">
+            <label>业务需求描述</label>
+            <textarea rows="3" oninput="state.intentText=this.value">${state.intentText}</textarea>
+          </div>
+          <div class="alert info">
+            <strong>Agent 意图拆解结果：</strong> 目标模板推荐 <span class="code">统计报表 + 明细台账</span> · 预计输出工作表 <span class="code">3 张</span> · 需校验公式 <span class="code">跨表汇总 / 毛利率</span> · 启用 <span class="code">增量刷新</span>。
+          </div>
+        </div>
+      `;
+    }
+    function pickScenario(text) {
+      state.intentText = text;
+      addChat("user", text);
+      addChat("agent", "已解析新业务场景，请点击「下一步」配置对应数据源。");
+      renderStage();
+    }
+
+    /* Step 2 */
+    function renderStep2() {
+      const tabs = [
+        { id: "file", label: "本地文件 (CSV/XLSX/JSON)" },
+        { id: "db", label: "关系型数据库 (MySQL / PostgreSQL)" },
+        { id: "remote", label: "远程服务 (REST / WebSocket)" },
+        { id: "dir", label: "目录扫描建表" }
+      ];
+      let body = "";
+      if (state.dsTab === "db") {
+        body = `
+          <div class="grid-2">
+            <div class="form-row"><label>数据库类型</label><select><option>MySQL 8.0</option><option>PostgreSQL 16</option></select></div>
+            <div class="form-row"><label>连接地址</label><input type="text" value="10.0.12.8:3306 / erp_readonly" /></div>
+            <div class="form-row"><label>只读账号（强制校验只读权限）</label><input type="text" value="bi_ro_reader" /></div>
+            <div class="form-row"><label>查询超时控制（秒）</label><input type="number" value="30" /></div>
+          </div>
+          <div class="form-row"><label>安全只读 SQL / 目标表</label><textarea rows="2">SELECT order_no, order_date, region, customer_id, amount, cost FROM sales_orders_2026q1</textarea></div>
+        `;
+      } else if (state.dsTab === "file") {
+        body = `
+          <div class="alert info">拖拽本地 <span class="code">.csv</span> / <span class="code">.xlsx</span> / <span class="code">.json</span> 文件至此处（支持自动检测 UTF-8 / GBK 编码，防止中文乱码）。</div>
+          <div class="grid-2">
+            <div class="form-row"><label>已选文件</label><input type="text" value="sales_2026_q1_raw.csv (18.4 MB)" /></div>
+            <div class="form-row"><label>编码策略</label><select><option>自动探测（优先 UTF-8 / GB18030）</option><option>UTF-8</option><option>GBK</option></select></div>
+          </div>
+        `;
+      } else if (state.dsTab === "remote") {
+        body = `
+          <div class="grid-2">
+            <div class="form-row"><label>接口协议与地址</label><input type="text" value="https://api.corp.local/v1/finance/ledger" /></div>
+            <div class="form-row"><label>鉴权方式</label><select><option>Bearer Token</option><option>API Key (Header)</option><option>Basic Auth</option></select></div>
+            <div class="form-row"><label>分页模式</label><select><option>page / pageSize 自动翻页</option><option>Cursor 游标分页</option></select></div>
+            <div class="form-row"><label>异常重试与超时</label><input type="text" value="超时 15s · 失败指数退避重试 3 次" /></div>
+          </div>
+        `;
+      } else {
+        body = `
+          <div class="grid-2">
+            <div class="form-row"><label>扫描目录路径</label><input type="text" value="D:/allcode/Graduation_Project" /></div>
+            <div class="form-row"><label>递归深度与后缀过滤</label><input type="text" value="深度不限 · 排除 .git, node_modules" /></div>
+          </div>
+          <div class="form-row">
+            <label>勾选提取的文件特征字段</label>
+            <div style="display:flex;gap:14px;flex-wrap:wrap;padding:6px 0;">
+              <label><input type="checkbox" checked /> 文件名</label>
+              <label><input type="checkbox" checked /> 相对路径</label>
+              <label><input type="checkbox" checked /> 扩展名</label>
+              <label><input type="checkbox" checked /> 文件大小(KB)</label>
+              <label><input type="checkbox" checked /> 修改时间</label>
+              <label><input type="checkbox" /> SHA256 哈希</label>
+            </div>
+          </div>
+        `;
+      }
+      return `
+        <div class="card">
+          <div class="card-title">② 多类型数据源接入 <span class="pill ${state.dsConnected ? "success" : "warn"}">${state.dsConnected ? "已连通（只读校验通过）" : "待测试连接"}</span></div>
+          <p class="card-desc">覆盖本地文件、MySQL/PostgreSQL 关系数据库、远程服务及目录扫描；数据库强制只读账号与超时保护。</p>
+          <div class="tabs">
+            ${tabs.map(t => `<button class="tab-btn ${state.dsTab === t.id ? "active" : ""}" onclick="state.dsTab='${t.id}';renderStage()">${t.label}</button>`).join("")}
+          </div>
+          ${body}
+          <div style="display:flex;gap:10px;align-items:center;margin-top:12px;">
+            <button class="btn primary" onclick="testConnection()">测试连接并校验权限</button>
+            ${state.dsConnected ? `<span style="color:var(--success);font-size:13px;">✓ 连通耗时 42ms · 只读权限确认 · 预计行数 50,000 行</span>` : ""}
+          </div>
+        </div>
+      `;
+    }
+    function testConnection() {
+      state.dsConnected = true;
+      addChat("tool", "[DataSourceConnector] 连通性检查通过 (42ms) | 权限：SELECT ONLY | 查询超时上限：30s");
+      showToast("数据源连接测试通过（只读安全校验成功）");
+      renderStage();
+    }
+
+    /* Step 3 */
+    function renderStep3() {
+      return `
+        <div class="card">
+          <div class="card-title">③ 数据结构自动探测（DataProfileSummary） <span class="pill primary">工具侧计算</span></div>
+          <p class="card-desc">由 Python profiler 自动扫描生成数据摘要，支持直接在界面修正推断类型，避免大表原文进入 LLM 上下文。</p>
+          <div class="grid-4" style="margin-bottom:14px;">
+            <div class="kpi-box"><div class="kpi-label">探测总行数</div><div class="kpi-val">50,000</div></div>
+            <div class="kpi-box"><div class="kpi-label">字段总数</div><div class="kpi-val">${state.profileColumns.length}</div></div>
+            <div class="kpi-box"><div class="kpi-label">潜在关联字段</div><div class="kpi-val">2 处</div></div>
+            <div class="kpi-box"><div class="kpi-label">质量风险提示</div><div class="kpi-val" style="color:var(--warn)">3 项</div></div>
+          </div>
+          <div class="alert warn">
+            <strong>自动检测预警：</strong> 1) <span class="code">order_no</span> 存在前导零；2) <span class="code">order_date</span> 存在混合日期格式；3) <span class="code">cost</span> 含 0 值（后续毛利率公式需加防除零保护）。
+          </div>
+          <table>
+            <thead>
+              <tr><th>列名</th><th>推断类型（可修正）</th><th>空值率</th><th>取值范围 / 基数</th><th>样例值</th><th>潜在关联</th></tr>
+            </thead>
+            <tbody>
+              ${state.profileColumns.map((c, idx) => `
+                <tr>
+                  <td><strong>${c.name}</strong>${c.warning ? `<div style="font-size:11px;color:var(--warn)">⚠ ${c.warning}</div>` : ""}</td>
+                  <td>
+                    <select onchange="updateProfileType(${idx}, this.value)">
+                      ${["STRING","INTEGER","DECIMAL","CURRENCY","DATE","PERCENT"].map(t => `<option ${c.type===t?"selected":""}>${t}</option>`).join("")}
+                    </select>
+                  </td>
+                  <td>
+                    <div style="display:flex;align-items:center;gap:6px;">
+                      <div class="progress-track" style="width:52px;height:6px;"><div class="progress-fill" style="width:${Math.max(4, c.nullRate*10)}%"></div></div>
+                      <span>${c.nullRate}%</span>
+                    </div>
+                  </td>
+                  <td>${c.range}</td>
+                  <td><span class="code">${c.sample}</span></td>
+                  <td>${c.relation !== "-" ? `<span class="pill primary">${c.relation}</span>` : "-"}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+    function updateProfileType(idx, val) {
+      state.profileColumns[idx].type = val;
+      addChat("tool", `[Profiler] 用户手动修正列 ${state.profileColumns[idx].name} 类型为 ${val}`);
+      showToast(`已将 ${state.profileColumns[idx].name} 修正为 ${val}`);
+    }
+
+    /* Step 4 */
+    function renderStep4() {
+      return `
+        <div class="card">
+          <div class="card-title">
+            <span>④ 字段协商与结构定义（SheetSchemaDefinition）</span>
+            <div style="display:flex;gap:8px;">
+              <button class="btn sm" onclick="addField()">+ 新增字段</button>
+              <button class="btn primary sm" onclick="savePreset()">保存为可复用方案</button>
+            </div>
+          </div>
+          <p class="card-desc">以结构化清单逐项确认字段名称、类型、显示格式与校验规则；支持增删与排序，确认后作为后续生成的确定性契约。</p>
+          <table>
+            <thead>
+              <tr><th>顺序</th><th>字段显示名</th><th>数据类型</th><th>显示格式</th><th>校验规则</th><th>操作</th></tr>
+            </thead>
+            <tbody>
+              ${state.fields.map((f, i) => `
+                <tr>
+                  <td>
+                    <button class="btn sm" onclick="moveField(${i},-1)" ${i===0?"disabled":""}>↑</button>
+                    <button class="btn sm" onclick="moveField(${i},1)" ${i===state.fields.length-1?"disabled":""}>↓</button>
+                  </td>
+                  <td><input type="text" value="${f.label}" style="width:130px;" onchange="state.fields[${i}].label=this.value" /></td>
+                  <td>
+                    <select onchange="state.fields[${i}].type=this.value">
+                      ${["STRING","DATE","CURRENCY","PERCENT","INTEGER"].map(t => `<option ${f.type===t?"selected":""}>${t}</option>`).join("")}
+                    </select>
+                  </td>
+                  <td><input type="text" value="${f.format}" style="width:125px;" onchange="state.fields[${i}].format=this.value" /></td>
+                  <td><input type="text" value="${f.rule}" style="width:185px;" onchange="state.fields[${i}].rule=this.value" /></td>
+                  <td><button class="btn sm danger-outline" onclick="removeField(${i})">删除</button></td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+    function addField() {
+      state.fields.push({ key: "remark_" + Date.now(), label: "备注说明", type: "STRING", format: "常规", rule: "选填" });
+      addChat("tool", "[SchemaNegotiation] 新增字段：备注说明 (STRING)");
+      renderStage();
+    }
+    function removeField(i) {
+      const removed = state.fields.splice(i, 1)[0];
+      addChat("tool", `[SchemaNegotiation] 移除字段：${removed.label}`);
+      renderStage();
+    }
+    function moveField(i, delta) {
+      const j = i + delta;
+      if (j < 0 || j >= state.fields.length) return;
+      [state.fields[i], state.fields[j]] = [state.fields[j], state.fields[i]];
+      renderStage();
+    }
+    function savePreset() {
+      state.savedPresets++;
+      renderStepper();
+      addChat("agent", "已将当前字段清单与格式定义保存为可复用方案「销售Q1标准方案_v3」，后续更换数据源可直接复用并自动做字段差异比对。");
+      showToast("已保存为可复用方案！");
+    }
+
+    /* Step 5 */
+    function renderStep5() {
+      const curTpl = TEMPLATES.find(t => t.id === state.selectedTemplate);
+      return `
+        <div class="card">
+          <div class="card-title">
+            <span>⑤ 模板选择与结构复用差异映射</span>
+            <label style="font-size:12.5px;font-weight:500;cursor:pointer;">
+              <input type="checkbox" ${state.simulateSchemaDiff ? "checked" : ""} onchange="state.simulateSchemaDiff=this.checked;renderStage()" />
+              模拟数据源字段变更差异
+            </label>
+          </div>
+          <p class="card-desc">内置五类标准模板，明确适用场景与统计口径；当复用历史方案遇到数据源字段变更时，自动提示差异并支持映射调整。</p>
+          <div class="grid-5" style="margin-bottom:14px;">
+            ${TEMPLATES.map(t => `
+              <div class="tpl-card ${state.selectedTemplate === t.id ? "selected" : ""}" onclick="selectTpl('${t.id}')">
+                <div class="tpl-name">${t.name}</div>
+                <div class="tpl-sub">${t.desc}</div>
+              </div>
+            `).join("")}
+          </div>
+          <div class="alert info">
+            <strong>当前模板「${curTpl.name}」默认统计口径：</strong> ${curTpl.metric}
+          </div>
+          ${state.simulateSchemaDiff ? `
+            <div class="alert warn">
+              <strong>检测到数据源字段变更（对比已复用方案）：</strong> 发现 1 个字段改名、1 个新增字段。请确认映射关系：
+            </div>
+            <table>
+              <thead><tr><th>方案原字段</th><th>变更状态</th><th>新数据源映射字段</th><th>处理策略</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td><span class="code">amount</span> (成交金额)</td>
+                  <td><span class="pill warn">名称变更</span></td>
+                  <td><select><option>total_amount (自动推荐 96%)</option><option>pay_amount</option></select></td>
+                  <td>保留原货币格式与汇总公式引用</td>
+                </tr>
+                <tr>
+                  <td><span class="code">channel</span> (新增)</td>
+                  <td><span class="pill primary">数据源新增</span></td>
+                  <td><select><option>追加至台账末尾列</option><option>暂不纳入本次导出</option></select></td>
+                  <td>不破坏已有跨表公式列偏移</td>
+                </tr>
+              </tbody>
+            </table>
+          ` : ""}
+        </div>
+      `;
+    }
+    function selectTpl(id) {
+      state.selectedTemplate = id;
+      const t = TEMPLATES.find(x => x.id === id);
+      addChat("agent", `已切换模板为「${t.name}」，统计口径：${t.metric}。`);
+      renderStage();
+    }
+
+    /* Step 6 */
+    function renderStep6() {
+      return `
+        <div class="card">
+          <div class="card-title">⑥ 数据装载与分批清洗处理 <span class="pill ${state.loadDone ? "success" : "primary"}">${state.loadDone ? "装载完成" : "流式分批模式"}</span></div>
+          <p class="card-desc">大表采用分批读写（write_only）控制内存峰值，自动处理编码异常、日期歧义与前导零丢失问题。</p>
+          <div style="display:flex;gap:10px;align-items:center;margin-bottom:14px;">
+            <button class="btn primary" onclick="runBatchLoad()">${state.loadDone ? "重新执行分批装载" : "开始分批装载 (50,000 行)"}</button>
+            <span class="pill">批大小：5,000 行/批（共 10 批）</span>
+            <span class="pill">内存峰值控制：&lt; 128 MB</span>
+          </div>
+          <div class="progress-track" style="margin-bottom:6px;"><div class="progress-fill" style="width:${state.loadProgress}%"></div></div>
+          <div style="font-size:12px;color:var(--text-muted);margin-bottom:16px;">当前进度：${state.loadProgress}%（已写入 ${Math.round(50000 * state.loadProgress / 100).toLocaleString()} / 50,000 行）</div>
+          <div class="grid-3">
+            <div class="kpi-box"><div class="kpi-label">编码异常修复</div><div class="kpi-val">${state.loadDone ? "14 条" : "-"}</div><div class="tpl-sub">GBK/BOM 混杂字符已归一化</div></div>
+            <div class="kpi-box"><div class="kpi-label">日期歧义消解</div><div class="kpi-val">${state.loadDone ? "328 条" : "-"}</div><div class="tpl-sub">统一转为标准 yyyy-mm-dd</div></div>
+            <div class="kpi-box"><div class="kpi-label">前导零保护列</div><div class="kpi-val">${state.loadDone ? "1 列" : "-"}</div><div class="tpl-sub">order_no 写入文本格式 @</div></div>
+          </div>
+        </div>
+      `;
+    }
+    function runBatchLoad() {
+      state.loadProgress = 0;
+      state.loadDone = false;
+      renderStage();
+      const timer = setInterval(() => {
+        state.loadProgress = Math.min(100, state.loadProgress + 25);
+        if (state.loadProgress >= 100) {
+          clearInterval(timer);
+          state.loadDone = true;
+          addChat("tool", "[BatchLoader] 10/10 批次写入完成 | 峰值内存 84MB | 修复编码 14 条、日期 328 条、前导零保护 1 列");
+          showToast("50,000 行分批装载与自动清洗完成！");
+        }
+        renderStage();
+      }, 220);
+    }
+
+    /* Step 7 */
+    function renderStep7() {
+      return `
+        <div class="card">
+          <div class="card-title">
+            <span>⑦ 可复算公式、统计视图与样式配置</span>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <span style="font-size:12px;color:var(--text-muted);">样式主题：</span>
+              <button class="btn sm ${state.styleTheme==='blue'?'primary':''}" onclick="switchTheme('blue')">商务蓝</button>
+              <button class="btn sm ${state.styleTheme==='gray'?'primary':''}" onclick="switchTheme('gray')">财务灰</button>
+              <button class="btn sm ${state.styleTheme==='green'?'primary':''}" onclick="switchTheme('green')">极简绿</button>
+              <label style="font-size:12px;margin-left:6px;"><input type="checkbox" ${state.freezePane?'checked':''} onchange="state.freezePane=this.checked;renderStage()" /> 冻结首行</label>
+            </div>
+          </div>
+          <p class="card-desc">生成真实可编辑跨表 Excel 公式、数据透视表、图表与条件格式；切换样式不改变任何底层数据与公式引用。</p>
+          <div class="grid-2" style="margin-bottom:14px;">
+            <div>
+              <div style="font-weight:600;margin-bottom:6px;">统计报表预览（样式与数据解耦）</div>
+              <div class="sheet-preview theme-${state.styleTheme}">
+                <table>
+                  <thead><tr><th>销售大区</th><th>订单数</th><th>成交总额</th><th>毛利率</th></tr></thead>
+                  <tbody>
+                    <tr><td>华东</td><td>18,420</td><td>¥4,280,500.00</td><td><span class="pill success">34.2%</span></td></tr>
+                    <tr><td>华北</td><td>12,310</td><td>¥2,910,200.00</td><td><span class="pill primary">29.8%</span></td></tr>
+                    <tr><td>华南</td><td>11,850</td><td>¥2,640,800.00</td><td><span class="pill primary">31.5%</span></td></tr>
+                    <tr><td>西南</td><td>7,420</td><td>¥1,520,100.00</td><td><span class="pill warn">18.4%</span></td></tr>
+                    <tr style="font-weight:700;background:#f8fafc;"><td>总计</td><td>50,000</td><td>¥11,351,600.00</td><td>30.2%</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div>
+              <div style="font-weight:600;margin-bottom:6px;">自动适配统计图表（按大区成交额）</div>
+              <div style="border:1px solid var(--border);border-radius:8px;padding:12px;background:#fff;">
+                <svg viewBox="0 0 340 165" width="100%" height="165">
+                  <line x1="35" y1="135" x2="320" y2="135" stroke="#cbd5e1" />
+                  <rect x="55" y="25" width="42" height="110" rx="4" fill="${state.styleTheme==='green'?'#16a34a':state.styleTheme==='gray'?'#475569':'#2563eb'}" />
+                  <rect x="125" y="60" width="42" height="75" rx="4" fill="${state.styleTheme==='green'?'#22c55e':state.styleTheme==='gray'?'#64748b':'#3b82f6'}" />
+                  <rect x="195" y="67" width="42" height="68" rx="4" fill="${state.styleTheme==='green'?'#4ade80':state.styleTheme==='gray'?'#94a3b8':'#60a5fa'}" />
+                  <rect x="265" y="96" width="42" height="39" rx="4" fill="${state.styleTheme==='green'?'#86efac':state.styleTheme==='gray'?'#cbd5e1':'#93c5fd'}" />
+                  <text x="76" y="152" font-size="11" text-anchor="middle" fill="#475569">华东</text>
+                  <text x="146" y="152" font-size="11" text-anchor="middle" fill="#475569">华北</text>
+                  <text x="216" y="152" font-size="11" text-anchor="middle" fill="#475569">华南</text>
+                  <text x="286" y="152" font-size="11" text-anchor="middle" fill="#475569">西南</text>
+                  <text x="76" y="19" font-size="10" text-anchor="middle" fill="#0f172a">428万</text>
+                  <text x="146" y="54" font-size="10" text-anchor="middle" fill="#0f172a">291万</text>
+                  <text x="216" y="61" font-size="10" text-anchor="middle" fill="#0f172a">264万</text>
+                  <text x="286" y="90" font-size="10" text-anchor="middle" fill="#0f172a">152万</text>
+                </svg>
+              </div>
+            </div>
+          </div>
+          <div style="font-weight:600;margin-bottom:6px;">生成的真实跨表公式清单</div>
+          <table>
+            <thead><tr><th>目标表 & 单元格</th><th>统计口径</th><th>真实 Excel 公式</th></tr></thead>
+            <tbody>
+              <tr><td><span class="code">统计报表!B2:B5</span></td><td>各大区订单笔数</td><td><span class="code">=COUNTIF('明细台账'!$C$2:$C$50001, A2)</span></td></tr>
+              <tr><td><span class="code">统计报表!C2:C5</span></td><td>各大区成交总额</td><td><span class="code">=SUMIFS('明细台账'!$D$2:$D$50001, '明细台账'!$C$2:$C$50001, A2)</span></td></tr>
+              <tr><td><span class="code">明细台账!F2:F50001</span></td><td>单笔毛利率</td><td><span class="code">${state.sandboxFixed ? "=IFERROR((D2-E2)/D2, 0)" : "=(D2-E2)/D2"}</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+    function switchTheme(theme) {
+      state.styleTheme = theme;
+      showToast("已切换样式主题（底层数据与公式零改动）");
+      renderStage();
+    }
+
+    /* Step 8 */
+    function renderStep8() {
+      return `
+        <div class="card">
+          <div class="card-title">
+            <span>⑧ 公式沙箱校验与反思自修复</span>
+            <span class="pill ${state.sandboxFixed ? "success" : "danger"}">${state.sandboxFixed ? "100% 校验通过" : "检出 2 项公式异常"}</span>
+          </div>
+          <p class="card-desc">在隔离沙箱中对所有公式执行求值与静态检查，检出引用错误、类型不匹配、除零风险并给出可执行修正建议。</p>
+          <div class="grid-4" style="margin-bottom:14px;">
+            <div class="kpi-box"><div class="kpi-label">校验公式区域</div><div class="kpi-val">12 组</div></div>
+            <div class="kpi-box"><div class="kpi-label">通过数</div><div class="kpi-val" style="color:var(--success)">${state.sandboxFixed ? "12" : "10"}</div></div>
+            <div class="kpi-box"><div class="kpi-label">错误数</div><div class="kpi-val" style="color:${state.sandboxFixed ? "var(--success)" : "var(--danger)"}">${state.sandboxFixed ? "0" : "2"}</div></div>
+            <div class="kpi-box"><div class="kpi-label">沙箱引擎</div><div class="kpi-val" style="font-size:15px;">LibreOffice / formulas</div></div>
+          </div>
+          ${state.sandboxFixed ? `
+            <div class="alert success"><strong>✓ 全部公式沙箱校验通过！</strong> 未检出 #REF!、#VALUE!、#DIV/0! 或循环引用，可以安全导出原生 XLSX。</div>
+          ` : `
+            <table>
+              <thead><tr><th>位置</th><th>检出错误</th><th>原公式</th><th>修正建议</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td><span class="code">明细台账!F1042</span></td>
+                  <td><span class="pill danger">#DIV/0!</span></td>
+                  <td><span class="code">=(D1042-E1042)/D1042</span></td>
+                  <td><span class="code">=IFERROR((D1042-E1042)/D1042, 0)</span></td>
+                </tr>
+                <tr>
+                  <td><span class="code">看板总览!C8</span></td>
+                  <td><span class="pill danger">#REF!</span></td>
+                  <td><span class="code">=SUM('统计表'!C2:C5)</span></td>
+                  <td>修正工作表名为 <span class="code">=SUM('统计报表'!C2:C5)</span></td>
+                </tr>
+              </tbody>
+            </table>
+            <div style="margin-top:14px;">
+              <button class="btn primary" onclick="applySandboxFix()">一键应用修正建议并重新沙箱校验</button>
+            </div>
+          `}
+        </div>
+      `;
+    }
+    function applySandboxFix() {
+      state.sandboxFixed = true;
+      pulseLoop(3, "校验通过");
+      addChat("tool", "[FormulaSandbox] 已应用 2 处公式修复并重算 -> 12/12 组公式全部 PASS");
+      showToast("已应用修复并通过沙箱校验！");
+      renderStage();
+    }
+
+    /* Step 9 */
+    function renderStep9() {
+      return `
+        <div class="card">
+          <div class="card-title">⑨ 原生 XLSX 导出与一键增量刷新 <span class="pill success">全要素可编辑</span></div>
+          <p class="card-desc">输出标准原生 .xlsx 工作簿，完整保留真实公式、透视表、图表、条件格式与样式；数据源更新后可一键增量刷新。</p>
+          <div class="grid-2" style="margin-bottom:14px;">
+            <div class="kpi-box">
+              <div class="kpi-label">生成工作簿结构（sales_q1_report.xlsx）</div>
+              <ul style="margin:8px 0 0;padding-left:18px;font-size:13px;">
+                <li><strong>看板总览</strong>（KPI 卡 + 动态柱状图 + 数据透视表）</li>
+                <li><strong>统计报表</strong>（跨表 SUMIFS/COUNTIF 公式 + 条件格式）</li>
+                <li><strong>明细台账</strong>（${state.totalRows.toLocaleString()} 行 + 冻结首行 + 数据验证）</li>
+                <li><strong>_meta_schema</strong>（隐藏结构定义元数据，用于增量刷新）</li>
+              </ul>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-label">增量刷新状态</div>
+              <div class="kpi-val">${state.refreshCount === 0 ? "初始版本 v1.0" : `已增量刷新 ${state.refreshCount} 次`}</div>
+              <div class="tpl-sub" style="margin-top:6px;">
+                当前总行数：<strong>${state.totalRows.toLocaleString()}</strong> 行 · 公式范围已自动扩展至 <span class="code">$${state.totalRows + 1}</span>
+              </div>
+              <div style="display:flex;gap:8px;margin-top:12px;">
+                <button class="btn success" onclick="downloadMockXlsx()">⬇ 下载原生 .xlsx</button>
+                <button class="btn primary" onclick="incrementalRefresh()">↻ 一键增量刷新</button>
+              </div>
+            </div>
+          </div>
+          <div class="alert info">
+            <strong>设计闭环完成：</strong> 该原型完整覆盖课题要求的 9 步全链路、三类数据源+目录扫描、结构探测与字段协商、五类模板与差异映射、公式沙箱校验及增量刷新。
+          </div>
+        </div>
+      `;
+    }
+    function downloadMockXlsx() {
+      const schemaBlob = new Blob([JSON.stringify({
+        workbook: "sales_q1_report.xlsx",
+        template: state.selectedTemplate,
+        styleTheme: state.styleTheme,
+        totalRows: state.totalRows,
+        fields: state.fields,
+        sandboxValidated: state.sandboxFixed
+      }, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(schemaBlob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "smart-sheet-schema-export.json";
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("原型演示：已导出当前表格结构契约 JSON（后端接入 openpyxl 后导出原生 .xlsx）");
+    }
+    function incrementalRefresh() {
+      const added = 1240;
+      state.refreshCount++;
+      state.totalRows += added;
+      addChat("tool", `[IncrementalRefresh] 检测到数据源新增 ${added} 条记录 | 已追加至明细台账并自动扩展跨表公式区间至 $${state.totalRows + 1} | 保留原样式与手工批注`);
+      showToast(`增量刷新成功：新增 ${added} 行，公式区间已自动更新！`);
+      renderStage();
+    }
+
+    function resetPrototype() {
+      state = createInitialState();
+      renderChat();
+      goStep(1);
+      showToast("原型状态已重置");
+    }
+
+    renderChat();
+    goStep(1);
+  </script>
+</body>
+</html>
