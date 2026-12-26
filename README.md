@@ -82,3 +82,4 @@ smart-sheet-agent/
 
 - [课题需求与预期成果](docs/requirements.md)
 - [分层系统架构设计](docs/architecture.md)
+- [核心技术、开发实现方式与专项技术设计](docs/core-technology.md)
