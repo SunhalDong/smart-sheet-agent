@@ -68,7 +68,7 @@ flowchart LR
 ## 6. 仓库目录结构
 
 ```text
-Graduation_Project/
+smart-sheet-agent/
 ├── docs/                # 课题需求规格、系统分层架构与接口设计文档
 ├── backend/             # Spring Boot 后端服务（数据源接入、任务编排、方案管理）
 ├── frontend/            # Vue3 前端工程（对话交互、摘要查看、字段协商与导出界面）
